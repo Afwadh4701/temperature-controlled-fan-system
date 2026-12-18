@@ -1,45 +1,29 @@
-# Serial Protocol
+# Serial messages
 
-The firmware and desktop GUI communicate over UART at **9600 baud**.
+The revised firmware uses ASCII at 9,600 baud, 8 data bits, no parity and one stop bit. End a command with LF or CRLF. Commands are uppercase. The command buffer holds 31 characters before LF, including any CR.
 
-## Telemetry
+## Desktop to board
 
-The firmware periodically transmits a comma-separated line:
-
-```text
-temperature,humidity,pwm_value
-```
-
-Example:
-
-```text
-25,68,116
-```
-
-The Python GUI parses the three values and uses them for the live dashboard and plots.
-
-## Commands
-
-Commands are newline-terminated ASCII strings.
-
-| Command | Purpose |
+| Command | Effect |
 | --- | --- |
-| `AUTO` | Enable temperature-based automatic control |
-| `MANUAL` | Enable manual fan-speed control |
-| `SPEED:<0-255>` | Set the PWM command while in manual mode |
-| `THRESH:<high>,<low>` | Update high and low temperature thresholds in firmware |
+| `AUTO` | Resume temperature control using the latest valid reading, or stay off until the first one. |
+| `MANUAL` | Hold the current PWM value. |
+| `SPEED:160` | Request an integer from 0 to 255 in manual mode. |
+| `THRESH:30,24` | Set the high threshold first and the low threshold second. Use whole degrees with 0 ≤ low < high ≤ 50. |
+| `STATUS` | Request the current mode, thresholds and PWM without adding a sample. |
 
-### Examples
+Changes are held in RAM. A restart restores automatic mode and the 24 °C and 30 °C defaults.
 
-```text
-AUTO
-MANUAL
-SPEED:160
-THRESH:30,24
-```
+## Board to desktop
 
-## Notes
+| Example | Meaning |
+| --- | --- |
+| `25,68,116` | One fresh sample with temperature in °C, relative humidity in percent and PWM command. |
+| `STATE:AUTO,30,24,116` | Mode, high threshold, low threshold and current command. Sent at startup and after a valid command. |
+| `ERR:COMMAND` | Malformed request, invalid value or speed command in automatic mode. |
+| `ERR:RX` | UART error or receive queue overflow. The firmware discards input up to the next newline to regain alignment. |
+| `ERR:SENSOR` | The sensor sample failed. Existing output is retained and the app receives no new measurement. |
 
-The uploaded firmware supports `THRESH:<high>,<low>`. The uploaded GUI directly exposes AUTO/MANUAL mode selection and manual speed control; threshold configuration is not currently exposed as a GUI control.
+The dashboard changes its displayed mode on confirmation. The original GitHub firmware did not implement the revised state response. Use the firmware and desktop app from the same revision.
 
-The GUI also sends a `STATUS` request from some refresh actions. The uploaded firmware does not contain a dedicated `STATUS` command handler, so periodic telemetry remains the primary data-update mechanism.
+The app records arrival timestamps, temperature, humidity and PWM in parallel arrays. The `source` field identifies `serial` or `synthetic-demo`. Status replies do not add readings to the charts or JSON history.

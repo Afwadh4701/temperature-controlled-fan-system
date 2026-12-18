@@ -1,206 +1,53 @@
-# Temperature-Controlled Fan System with Python GUI
+# Temperature-controlled fan
 
-An embedded-systems project that combines **ATmega328P/Arduino Uno firmware**, a **DHT11 temperature and humidity sensor**, **PWM motor control**, an **I2C LCD**, and a **Python Tkinter desktop GUI** for real-time monitoring and manual/automatic fan control.
+**Afwadh Vezhapilly Basheer · Embedded Systems · Heriot-Watt University Dubai**
 
-> Developed as the B31DD Embedded Systems mini project at Heriot-Watt University.
+I built a fan controller that responds to room temperature and can also take commands from a computer. An ATmega328P reads a DHT11, updates an LCD and controls the motor through an L293D. A Python dashboard plots the readings, sends commands and exports a session as JSON.
 
-[![Demo Video](https://img.shields.io/badge/YouTube-Demo-red?logo=youtube)](https://youtu.be/PRpInFFTKfk)
+[Watch the original prototype](https://youtu.be/PRpInFFTKfk) · [Hardware and pins](docs/hardware-overview.md) · [Serial messages](docs/serial-protocol.md) · [Revision and testing](docs/review.md)
 
-## Project Overview
+| Fan stopped | Fan running |
+| --- | --- |
+| ![Prototype with stationary fan](assets/hardware-idle.jpg) | ![Prototype with rotating fan](assets/hardware-running.jpg) |
 
-The system reads ambient temperature and humidity with a DHT11 sensor and controls a DC fan through an L293D motor driver. In automatic mode, the fan command changes according to configurable temperature thresholds. In manual mode, the desktop application can directly set the PWM command over UART.
+## What the controller does
 
-The project was implemented using **register-level AVR C** for the ATmega328P and a **Python/Tkinter GUI** for live monitoring, control, analytics, and data export.
+The board sends three values over UART at 9,600 baud. In the captured example below, the sensor reads **25 °C** and **68% relative humidity**. The controller sends a **PWM command of 116** on a 0–255 scale. The prototype has no motor rotation sensor.
 
-![System hardware](assets/hardware-running.jpg)
+![Original serial capture showing 25,68,116](assets/serial-capture.png)
 
-## Key Features
+In automatic mode the firmware uses two temperature thresholds. With the defaults, the command starts at 100 when the temperature reaches 24 °C. It rises in whole-number steps and jumps to 255 at 30 °C. Manual mode holds the chosen command until it changes or automatic control resumes.
 
-- DHT11 temperature and humidity acquisition
-- Register-level AVR C firmware for the ATmega328P
-- PWM-based DC fan control
-- Automatic and manual operating modes
-- 16×2 I2C LCD for local feedback
-- UART serial communication at 9600 baud
-- Python Tkinter desktop dashboard
-- Live temperature and fan-command plots
-- JSON data export and basic performance statistics
-- Sensor timeout/error handling
-- Idle sleep support in the embedded firmware
+| Temperature (°C) | Below 24 | 24 | 25 | 26 | 27 | 28 | 29 | 30 or above |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| PWM command | 0 | 100 | 116 | 133 | 150 | 166 | 183 | 255 |
 
-## System Architecture
+## Try the dashboard without a board
 
-```mermaid
-flowchart LR
-    DHT[DHT11 Sensor] --> MCU[ATmega328P / Arduino Uno]
-    MCU --> LCD[16x2 I2C LCD]
-    MCU --> DRIVER[L293D Motor Driver]
-    DRIVER --> FAN[DC Fan]
-    MCU <-->|UART 9600 baud| GUI[Python Tkinter GUI]
-    GUI --> PLOTS[Live Plots / Analytics]
-```
-
-## Circuit
-
-![Circuit schematic](assets/circuit-schematic.png)
-
-## Control Logic
-
-The uploaded firmware defaults to:
-
-```c
-lowThreshold  = 24;
-highThreshold = 30;
-```
-
-In **AUTO** mode:
-
-- Temperature below the low threshold → fan off
-- Temperature between low and high thresholds → intermediate PWM command
-- Temperature at or above the high threshold → maximum PWM command (`255`)
-
-In **MANUAL** mode, a PWM value from `0` to `255` can be sent from the desktop application.
-
-The firmware also supports serial threshold updates through the `THRESH:<high>,<low>` command.
-
-## Desktop GUI
-
-The Python application provides separate dashboard, control, analytics, and settings views.
-
-### Live dashboard
-
-![Live dashboard](assets/gui-dashboard.png)
-
-### Auto / manual control
-
-![Control centre](assets/gui-controls.png)
-
-### Analytics
-
-![Analytics view](assets/gui-analytics.png)
-
-The GUI receives telemetry from the microcontroller, stores recent data points, updates Matplotlib graphs, generates an on-screen statistical report, and can export collected data to JSON.
-
-## Repository Structure
-
-```text
-temperature-controlled-fan-system/
-├── firmware/
-│   └── main.c
-├── gui/
-│   └── pythonapp.py
-├── assets/
-│   ├── circuit-schematic.png
-│   ├── hardware-idle.jpg
-│   ├── hardware-running.jpg
-│   ├── gui-dashboard.png
-│   ├── gui-controls.png
-│   ├── gui-analytics.png
-│   └── gui-dashboard-manual.png
-├── docs/
-│   ├── hardware-overview.md
-│   └── serial-protocol.md
-├── requirements.txt
-├── .gitignore
-└── README.md
-```
-
-## Hardware
-
-- Arduino Uno R3 / ATmega328P
-- DHT11 temperature and humidity sensor
-- 16×2 LCD with I2C interface
-- L293D motor driver
-- DC motor / fan
-- Separate motor power supply
-- Breadboard and jumper wires
-
-## Firmware
-
-The firmware is located at:
-
-```text
-firmware/main.c
-```
-
-It implements:
-
-- DHT11 single-wire timing and checksum validation
-- I2C communication for the LCD
-- UART transmit/receive
-- interrupt-driven command reception
-- PWM fan control
-- automatic/manual mode switching
-- configurable thresholds
-- sensor error handling
-- idle sleep mode
-
-The original project was developed for an **ATmega328P at 16 MHz**.
-
-## Python GUI
-
-Install the Python dependencies:
+Use Python 3.11 or newer with Tk installed. From the repository root, run the following commands.
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+python gui/pythonapp.py --demo
 ```
 
-Then run:
+Demo mode generates a warming and cooling cycle. Open **Control**, switch to **Manual**, set a PWM value and apply it. The command should stay flat while the temperature changes. Switch back to **Auto** to follow the curve again. The app labels demo exports as synthetic.
+
+![Synthetic temperature cycle and the resulting PWM commands](assets/demo.png)
+
+The dashboard retains the latest 100 samples. **Analytics** generates summary statistics and saves JSON files in the working directory.
+
+## Run the offline checks
 
 ```bash
-python gui/pythonapp.py
+python -m unittest discover -s tests -v
+python tests/draw_demo.py
 ```
 
-The application scans available serial ports and communicates with the board at **9600 baud**.
+A host C compiler named `cc` enables the firmware control test. It checks the C logic against the Python demo over every supported whole-degree input and threshold pair. The second command regenerates the chart with the dashboard’s plotting code.
 
-> `tkinter` is part of many standard Python installations. On some Linux distributions it may need to be installed separately through the operating system package manager.
+## Hardware version
 
-## Serial Interface
+Use [firmware/main.c](firmware/main.c) with [firmware/control.h](firmware/control.h) and the matching [desktop app](gui/pythonapp.py). With GNU Make, avr-gcc, avr-libc and AVR binutils installed, build the standalone firmware with `make -C firmware`. For a configured board, start `python gui/pythonapp.py` and use **Settings** to select its port.
 
-See [`docs/serial-protocol.md`](docs/serial-protocol.md) for the telemetry format and supported commands.
-
-Typical telemetry:
-
-```text
-25,68,116
-```
-
-which represents temperature, humidity and the current PWM command.
-
-## Prototype Results
-
-The physical prototype demonstrated:
-
-- successful DHT11 temperature sensing,
-- fan response to changing temperature,
-- local LCD feedback,
-- serial telemetry to the desktop application,
-- live GUI visualisation,
-- and manual/automatic fan operation.
-
-![Prototype](assets/hardware-idle.jpg)
-
-## Skills Demonstrated
-
-- Embedded C / AVR programming
-- ATmega328P peripherals
-- PWM and motor control
-- UART serial communication
-- I2C interfacing
-- sensor integration
-- interrupt handling
-- embedded power-management concepts
-- Python GUI development
-- real-time data visualisation
-- hardware/software integration
-- system testing and documentation
-
-## Academic Project Note
-
-This repository presents the source code and selected project visuals in a portfolio-friendly structure. Generated IDE/build artifacts are intentionally excluded.
-
-The original submitted report is **not included in this public-ready package** because its cover page contains a student identifier.
-
-## Demo
-
-🎥 **Project video:** https://youtu.be/PRpInFFTKfk
+The photos, serial example and linked video document the original prototype. The [original schematic](assets/circuit-schematic.png) and older interface screenshots in the assets folder are historical references. Use the [pin map](docs/hardware-overview.md) for the current firmware. The current version separates the PWM and sampling timers, validates serial commands and adds a board-free demo. The 12 offline tests passed. The revised firmware still needs an AVR build and bench test. [Test scope](docs/review.md)
