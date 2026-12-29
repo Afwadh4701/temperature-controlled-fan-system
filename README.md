@@ -1,5 +1,7 @@
 # Temperature-controlled fan
 
+**[Try the temperature rule](https://afwadh4701.github.io/#project/fan-controller)**
+
 **Afwadh Vezhapilly Basheer · Embedded Systems · Heriot-Watt University Dubai**
 
 I built a fan controller that responds to room temperature and can also take commands from a computer. An ATmega328P reads a DHT11, updates an LCD and controls the motor through an L293D. A Python dashboard plots the readings, sends commands and exports a session as JSON.
@@ -21,6 +23,12 @@ In automatic mode the firmware uses two temperature thresholds. With the default
 | Temperature (°C) | Below 24 | 24 | 25 | 26 | 27 | 28 | 29 | 30 or above |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | PWM command | 0 | 100 | 116 | 133 | 150 | 166 | 183 | 255 |
+
+## Check a reading
+
+At the default thresholds, the [automatic control function](firmware/control.h) computes `100 + 100 × (25 − 24) / (30 − 24)` with integer division. The fractional part drops out, so the command is 116. Compare the result with the third field of the serial capture above.
+
+I use the [serial protocol](docs/serial-protocol.md) to check how a manual override changes the output. For the current board connections, use the [firmware pin map](docs/hardware-overview.md). The photos and diagram show the earlier prototype.
 
 ## Try the dashboard without a board
 
